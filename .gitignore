@@ -1,0 +1,36 @@
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# --- Secrets / local config (NEVER commit) ---
+.env
+.env.local
+*.key
+*.pem
+service-account*.json
+credentials*.json
+
+# --- Runtime data (recordings, sessions, exports — may contain PII) ---
+work/
+outputs/
+uploads/
+*.wav
+*.pcm
+
+# --- Vendored / external repos ---
+progress2026/
+
+# --- Internal handoff notes (contains project/site-specific references) ---
+HANDOFF.md
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

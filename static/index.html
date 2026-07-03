@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DualScribe Studio — 証拠音声付き二層ASR</title>
+    <link rel="stylesheet" href="/styles.css?v=20260703-studio3" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true">
+      <div class="aurora-blob blob-a"></div>
+      <div class="aurora-blob blob-b"></div>
+      <div class="aurora-blob blob-c"></div>
+      <div class="grid-overlay"></div>
+      <div id="cursorGlow" class="cursor-glow"></div>
+    </div>
+
+    <div class="app-shell">
+      <header id="commandbar" class="commandbar glass glow">
+        <div class="brand">
+          <div class="brand-mark"><span></span></div>
+          <div class="brand-text">
+            <h1>DualScribe <em>Studio</em></h1>
+            <p>証拠音声付き二層ASR Workbench</p>
+          </div>
+        </div>
+
+        <div id="sessionStatus" class="session-status" title="セッション状態">未開始</div>
+
+        <div class="toolbar">
+          <button id="paletteButton" class="ghost-button" title="コマンドパレット (⌘K)">
+            <span>⌘K</span>
+          </button>
+          <label class="ghost-button file-button" title="音声/動画ファイルを文字起こし">
+            <span>⤒ ファイル</span>
+            <input id="fileInput" type="file" accept="audio/*,video/*" />
+          </label>
+          <button id="sessionsButton" class="ghost-button" title="過去セッション一覧">☰ 履歴</button>
+          <button id="newSessionButton" class="ghost-button" title="新しいセッションへ (N)">＋ 新規</button>
+          <button id="exportButton" class="ghost-button" title="JSONを書き出し (E)" disabled>⭳ 保存</button>
+          <button id="stopButton" class="ghost-button stop" title="停止 (S)" disabled>■ 停止</button>
+          <button id="recordButton" class="rec-button magnetic" title="録音を開始 (R)">
+            <span class="rec-dot"></span>
+            <span class="rec-label">録音</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="stage glass glow" id="stagePanel">
+          <div id="liveDeck" class="live-deck" hidden>
+            <div class="live-head">
+              <div class="live-title">
+                <span id="liveBadge" class="badge muted">idle</span>
+                <span id="liveModeLabel" class="live-mode">listening</span>
+              </div>
+              <span id="liveLatencyLabel" class="live-counts mono">partial 0 / final 0</span>
+            </div>
+            <canvas id="waveCanvas" width="1600" height="120"></canvas>
+            <div id="liveMainText" class="live-main-text">
+              <span class="placeholder">録音を開始すると、ここに逐次認識が積み上がります。</span>
+            </div>
+            <details class="live-diagnostics">
+              <summary>
+                <span>Streaming diagnostics</span>
+                <span id="livePartialMeta" class="live-partial-meta"></span>
+              </summary>
+              <div class="live-debug-grid">
+                <div class="live-debug-box">
+                  <div class="live-debug-title">最新partial</div>
+                  <div id="livePartialText" class="live-debug-text"></div>
+                </div>
+                <div class="live-debug-box">
+                  <div class="live-debug-title">確定final</div>
+                  <div id="liveFinalText" class="live-debug-text"></div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="stage-head">
+            <div class="stage-title">
+              <h2>Transcript</h2>
+              <p class="stage-subtitle">Gemini確定本文 + STT時刻 + 全体話者分離 + 証拠音声</p>
+            </div>
+            <div class="stage-tools">
+              <div class="view-switch" role="tablist">
+                <button id="viewStreamButton" class="view-tab active" role="tab" title="チャット形式で全発話を見る">☰ チャット</button>
+                <button id="viewFocusButton" class="view-tab" role="tab" title="1発話ずつ大きく表示 (V)">◉ フォーカス</button>
+              </div>
+              <button id="copyButton" class="ghost-button small" title="文字起こし全文をコピー">⧉ コピー</button>
+            </div>
+          </div>
+
+          <div id="streamView" class="stream-view">
+            <div id="utteranceList" class="utterance-list"></div>
+            <button id="jumpLatest" class="jump-latest" hidden>↓ 新着発話</button>
+          </div>
+
+          <div id="focusView" class="focus-view" hidden>
+            <div id="focusPrev" class="focus-ghost prev"></div>
+            <article id="focusCard" class="focus-card">
+              <div class="focus-meta">
+                <span id="focusAvatar" class="focus-avatar">A</span>
+                <span id="focusSpeaker" class="focus-speaker">—</span>
+                <span id="focusTime" class="mono focus-time">--:-- – --:--</span>
+                <span id="focusConfidence" class="focus-confidence" hidden></span>
+                <span class="focus-actions">
+                  <button id="focusPlayButton" class="play-button" title="この発話から再生 (Space)">▶</button>
+                </span>
+              </div>
+              <div id="focusText" class="focus-text">
+                <span class="placeholder">発話が確定すると、ここにフォーカス表示されます。</span>
+              </div>
+              <div class="focus-nav">
+                <button id="focusPrevButton" class="ghost-button small" title="前の発話 (K / ↑)">↑ 前</button>
+                <span id="focusCounter" class="mono focus-counter">0 / 0</span>
+                <button id="focusNextButton" class="ghost-button small" title="次の発話 (J / ↓)">↓ 次</button>
+              </div>
+            </article>
+            <div id="focusNext" class="focus-ghost next"></div>
+          </div>
+
+          <button id="followPill" class="follow-pill" hidden>▶ 再生位置に追従</button>
+        </section>
+
+        <aside class="dock glass glow">
+          <nav class="dock-tabs" role="tablist">
+            <button class="dock-tab active" data-tab="summary" role="tab">要約</button>
+            <button class="dock-tab" data-tab="speakers" role="tab">話者</button>
+            <button class="dock-tab" data-tab="notes" role="tab">Notes</button>
+            <button class="dock-tab" data-tab="logs" role="tab">Logs</button>
+          </nav>
+          <div class="dock-body">
+            <section class="dock-panel active" data-panel="summary">
+              <div id="summaryText" class="panel-text"></div>
+            </section>
+            <section class="dock-panel" data-panel="speakers">
+              <p class="panel-hint">名前を編集すると全体に反映されます。</p>
+              <div id="speakerList" class="speaker-list"></div>
+            </section>
+            <section class="dock-panel" data-panel="notes">
+              <div id="notesText" class="panel-text"></div>
+            </section>
+            <section class="dock-panel" data-panel="logs">
+              <div id="logList" class="log-list"></div>
+            </section>
+          </div>
+        </aside>
+      </main>
+
+      <footer id="transport" class="transport glass glow">
+        <div class="player-caption">
+          <span class="player-title">セッションプレーヤー</span>
+          <span class="player-hint">帯は発話（色 = 話者）。クリックでその時刻へジャンプ、▶ で全体を再生。</span>
+          <div id="speakerLegend" class="speaker-legend"></div>
+        </div>
+        <div class="player-main">
+          <div class="transport-left">
+            <button id="playButton" class="play-main magnetic" title="再生 / 一時停止 (Space)" disabled>▶</button>
+            <div class="time-readout">
+              <span id="playClock" class="mono">00:00:00.0</span>
+              <span id="statDuration" class="mono dim">00:00:00.0</span>
+            </div>
+          </div>
+          <div class="transport-center">
+            <div id="timeline" class="timeline">
+              <canvas id="timelineCanvas"></canvas>
+              <div id="playhead" class="playhead" hidden></div>
+              <div id="timelineTip" class="timeline-tip mono" hidden></div>
+            </div>
+            <div class="rail-row">
+              <div id="timeRuler" class="time-ruler mono"></div>
+              <div class="chunk-rail-wrap" title="Gemini 5分チャンクの処理状況（エラーはクリックで再処理）">
+                <span class="rail-label">5分チャンク</span>
+                <div id="chunkRail" class="chunk-rail"></div>
+              </div>
+            </div>
+          </div>
+          <div class="transport-right">
+            <div class="stat-chip"><span>State</span><strong id="statState" class="hud-state">idle</strong></div>
+            <div class="stat-chip"><span>話者</span><strong id="statSpeakers" class="mono">0</strong></div>
+            <div class="stat-chip"><span>Chunks</span><strong id="statChunks" class="mono">0/0</strong></div>
+            <div class="stat-chip next-chunk" id="nextChunkChip" hidden><span>次の確定</span><strong id="statNextChunk" class="mono">--:--</strong></div>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <dialog id="palette" class="palette glass">
+      <input id="paletteInput" type="text" placeholder="コマンドを検索、または発話を全文検索…" autocomplete="off" />
+      <div id="paletteResults" class="palette-results"></div>
+      <div class="palette-foot">
+        <span><kbd>↑↓</kbd> 選択</span><span><kbd>⏎</kbd> 実行</span><span><kbd>esc</kbd> 閉じる</span>
+      </div>
+    </dialog>
+
+    <div id="sessionsDrawer" class="drawer" hidden>
+      <div class="drawer-scrim" data-close></div>
+      <div class="drawer-body">
+        <div class="drawer-head">
+          <h2>セッション履歴</h2>
+          <button class="ghost-button small" data-close>× 閉じる</button>
+        </div>
+        <div id="sessionsList" class="sessions-list"></div>
+      </div>
+    </div>
+
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <div class="drop-card glass">⤓ ドロップして文字起こしを開始</div>
+    </div>
+
+    <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+    <script src="/app.js?v=20260703-studio3"></script>
+  </body>
+</html>
